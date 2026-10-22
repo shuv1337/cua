@@ -51,7 +51,14 @@ $schtasks = Join-Path $env:SystemRoot 'System32\schtasks.exe'
 $taskName = 'cua-driver-serve'
 $oneLiner = 'iwr -useb https://cua.ai/driver/install.ps1 | iex'
 
-# Update from the newest published, non-withdrawn release below the newest.
+# Start below the canonical installer's version, which takes precedence over
+# newer component-tagged artifacts. The updater intentionally ignores GitHub's
+# prerelease flag for plain x.y.z component versions.
+$pinScript = Invoke-WebRequest -Uri 'https://cua.ai/driver/_install-rust.sh' -UseBasicParsing
+$pinScript.Content | Set-Content -LiteralPath (Join-Path $EvidenceDir 'cua-driver-update-installer-pin.sh')
+$pinMatch = [regex]::Match($pinScript.Content, '(?m)^CUA_DRIVER_RS_BAKED_VERSION="(\d+\.\d+\.\d+)"')
+Assert-True $pinMatch.Success 'canonical installer has no usable baked component version'
+$to = $pinMatch.Groups[1].Value
 $withdrawn = @(Get-Content -LiteralPath (Join-Path $repoRoot '.github/release-state/cua-driver-rs-withdrawn-versions') |
     ForEach-Object { ($_ -replace '#.*', '').Trim() } |
     Where-Object { $_ })
@@ -62,8 +69,11 @@ $versions = @($tags.Output -split "`r?`n" |
     ForEach-Object { [version]($_ -replace '^cua-driver-rs-v', '') } |
     Where-Object { $withdrawn -notcontains $_.ToString() } |
     Sort-Object -Descending -Unique)
-Assert-True ($versions.Count -ge 2) 'need two published releases to test an update'
-$from = $versions[1].ToString()
+Assert-True ($withdrawn -notcontains $to) "canonical installer pins withdrawn version $to; cannot qualify update"
+Assert-True ($versions -contains [version]$to) "canonical installer version $to has no published component release"
+$previous = @($versions | Where-Object { $_ -lt [version]$to })
+Assert-True ($previous.Count -ge 1) "need a published component release older than installer version $to"
+$from = $previous[0].ToString()
 Write-Host "Updating from cua-driver $from"
 
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('cua-driver-update-apply-' + [guid]::NewGuid().ToString('N'))
@@ -140,8 +150,12 @@ public static class PowerShellStandIn {
     $env:CUA_E2E_CANDIDATE_INSTALLER = $installer
     $env:CUA_E2E_UPDATER_ARGS = Join-Path $testRoot 'updater-args.txt'
 
-    # 4. Run the shipped updater. Its release lookup is an unauthenticated
-    #    GitHub API call, so retry only that failure, before anything installs.
+    # The candidate installer's baked version may be ahead of its public
+    # distribution endpoint. Exercise this checkout's installer with the exact
+    # public target the shipped updater will resolve, not a different artifact.
+    $env:CUA_DRIVER_RS_VERSION = $to
+
+    # 4. Run the shipped updater. Retry only a failed pre-install lookup.
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $update = Invoke-Native $bin @('update', '--apply')
         if ($update.ExitCode -eq 0 -or $update.Output -notmatch 'Could not reach GitHub') { break }
@@ -154,7 +168,7 @@ public static class PowerShellStandIn {
     $updaterArgs = @(Get-Content -LiteralPath $env:CUA_E2E_UPDATER_ARGS)
     Assert-True ($updaterArgs -contains $oneLiner) "the updater did not run the published installer one-liner: $($updaterArgs -join ' ')"
     Assert-True ($update.Output -match 'New version available: (\S+)') 'the updater did not select a newer release'
-    $to = $Matches[1]
+    Assert-True ($Matches[1] -eq $to) "installer pin changed during qualification: expected $to, updater selected $($Matches[1])"
     foreach ($expected in @(
             "cua-driver-rs $to installed.",
             'Stopping any previous cua-driver processes',
