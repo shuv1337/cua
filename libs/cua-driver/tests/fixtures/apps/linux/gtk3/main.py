@@ -131,16 +131,27 @@ class HarnessWindow(Gtk.Window):
         self.scale_status = Gtk.Label(label="slider_value=0", xalign=0)
         root.pack_start(self.scale_status, False, False, 0)
 
+        # Keep both choice fixtures beside each other so the pixel scroll
+        # target remains visible at 560x720 with native GTK font/theme metrics.
+        # The outer scroller must not hide the control whose inner adjustment
+        # the scroll matrix observes.
+        choices = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        root.pack_start(choices, False, False, 0)
+        checkable = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        selection_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        choices.pack_start(checkable, True, True, 0)
+        choices.pack_start(selection_box, True, True, 0)
+
         # ── checkable_controls ────────────────────────────────────────────
-        section(root, "checkable")
+        section(checkable, "checkable")
         self.chk = aid(Gtk.CheckButton(label="I agree"), "chk-agree")
         self.chk.connect("toggled", self.on_chk)
-        root.pack_start(self.chk, False, False, 0)
+        checkable.pack_start(self.chk, False, False, 0)
         self.chk_status = Gtk.Label(label="agreed=False", xalign=0)
-        root.pack_start(self.chk_status, False, False, 0)
+        checkable.pack_start(self.chk_status, False, False, 0)
 
         # ── multi-selection ───────────────────────────────────────────────
-        section(root, "multi selection")
+        section(selection_box, "multi selection")
         self.selection = Gtk.ListBox()
         self.selection.set_selection_mode(Gtk.SelectionMode.MULTIPLE)
         for value in ("alpha", "beta", "gamma"):
@@ -151,9 +162,9 @@ class HarnessWindow(Gtk.Window):
             row.add(Gtk.Label(label=value, xalign=0))
             self.selection.add(row)
         self.selection.connect("selected-rows-changed", self.on_selection_changed)
-        root.pack_start(self.selection, False, False, 0)
+        selection_box.pack_start(self.selection, False, False, 0)
         self.selection_status = Gtk.Label(label="selection=none", xalign=0)
-        root.pack_start(self.selection_status, False, False, 0)
+        selection_box.pack_start(self.selection_status, False, False, 0)
 
         # ── context_menu ──────────────────────────────────────────────────
         section(root, "context menu")
