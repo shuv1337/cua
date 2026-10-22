@@ -42,7 +42,12 @@ def record(kind, **values):
 window = Gtk.Window(title="Cua Dual Display " + args.output)
 window.set_decorated(False)
 canvas = Gtk.DrawingArea()
-canvas.add_events(Gdk.EventMask.ALL_EVENTS_MASK)
+# This oracle measures discrete wheel ticks. GTK3 prefers smooth-only events
+# when SMOOTH_SCROLL_MASK is also requested (ALL_EVENTS_MASK includes it), even
+# for a native axis_discrete packet. Subscribe to the actual contract instead
+# of asking GTK to suppress the discrete events that the oracle requires.
+canvas.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
+                  | Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
 window.add(canvas)
 
 

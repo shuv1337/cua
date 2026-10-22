@@ -109,6 +109,12 @@ if(BUILD_TESTING)
     target_compile_options(cua_hyprland_input_grant_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME cua_hyprland_input_grant_test COMMAND cua_hyprland_input_grant_test)
 
+    add_executable(cua_hyprland_wheel_scroll_test tests/wheel_scroll_test.cpp)
+    target_compile_features(cua_hyprland_wheel_scroll_test PRIVATE cxx_std_26)
+    target_include_directories(cua_hyprland_wheel_scroll_test PRIVATE src)
+    target_compile_options(cua_hyprland_wheel_scroll_test PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+    add_test(NAME cua_hyprland_wheel_scroll_test COMMAND cua_hyprland_wheel_scroll_test)
+
     add_executable(cua_hyprland_drag_geometry_test tests/drag_geometry_test.cpp)
     target_compile_features(cua_hyprland_drag_geometry_test PRIVATE cxx_std_26)
     target_include_directories(cua_hyprland_drag_geometry_test PRIVATE src)

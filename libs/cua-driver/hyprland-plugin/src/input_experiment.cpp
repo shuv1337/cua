@@ -13,6 +13,7 @@
 #include "owned_socket_path.hpp"
 #include "foreground_route.hpp"
 #include "keymap_equivalence.hpp"
+#include "wheel_scroll.hpp"
 
 #include <src/Compositor.hpp>
 #include <src/devices/IKeyboard.hpp>
@@ -1506,6 +1507,7 @@ struct InputExperiment::Impl {
                 for (auto& p : pointers) {
                     if (p->dead || !p->wl->resource() || !p->focus) continue;
                     if (p->wl->version() >= 5) p->wl->sendAxisSource(WL_POINTER_AXIS_SOURCE_WHEEL);
+                    send_wheel_detents(*p->wl, static_cast<wl_pointer_axis>(axis), value);
                     p->wl->sendAxis(event_ms(), static_cast<wl_pointer_axis>(axis), wl_fixed_from_double(value));
                     if (p->wl->version() >= 5) p->wl->sendFrame();
                 }
@@ -1685,6 +1687,7 @@ struct InputExperiment::Impl {
             for (const auto& weak : foreground_pointers) {
                 const auto p = weak.lock(); if (!p || !p->good()) throw ForegroundFailure{ForegroundFailureReason::pointer_resources};
                 p->sendAxisSource(WL_POINTER_AXIS_SOURCE_WHEEL);
+                send_wheel_detents(*p, static_cast<wl_pointer_axis>(axis), value);
                 p->sendAxis(event_ms(), static_cast<wl_pointer_axis>(axis), value); p->sendFrame();
             }
         } else if (command == "DRAG") {

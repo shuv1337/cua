@@ -640,6 +640,14 @@ fn window_foreground_rows(driver: &mut McpDriver, target: &Fixture, peer: &Fixtu
         .unwrap();
     let mut local = base.clone();
     local.as_object_mut().unwrap().remove("coordinate_frame");
+    let state = call(
+        driver,
+        "get_window_state",
+        json!({"session":base["session"],"pid":target.pid,"window_id":target.wid,
+               "max_image_dimension":0}),
+    );
+    assert_eq!(state["screenshot_width"], 2560);
+    assert_eq!(state["screenshot_height"], 1440);
     local["x"] = json!(100);
     local["y"] = json!(50);
     call(driver, "click", local);
@@ -687,10 +695,11 @@ fn held_button_row(driver: &mut OwnedDesktop, target: &Fixture) {
         json!({"session":session,"capture_scope":"window"}),
     );
     phase();
+    let cursor_before = call(driver, "get_cursor_position", json!({}));
     let before = events(&target.journal).len();
     let down = json!({"session":session,"pid":target.pid,"window_id":target.wid,
-                   "coordinate_frame":"desktop","x":2660,"y":1100});
-    let up = down.clone();
+                   "coordinate_frame":"desktop","x":2660,"y":1100,"delivery_mode":"foreground"});
+    let up = owned_release_args(session, target.pid, target.wid);
     // Arm before dispatch because an error/transport loss may have an unknown
     // effect. Cleanup is ONLY an owned-target release, never input replay.
     driver.release = Some(owned_release_args(session, target.pid, target.wid));
@@ -712,7 +721,11 @@ fn held_button_row(driver: &mut OwnedDesktop, target: &Fixture) {
     phase();
     wait_event(target, before, "button-press", 100.0, 1100.0);
     wait_event(target, before, "button-release", 100.0, 1100.0);
-    pointer(driver, 2660.0, 1100.0);
+    pointer(
+        driver,
+        cursor_before["x"].as_f64().unwrap(),
+        cursor_before["y"].as_f64().unwrap(),
+    );
     driver.release = None;
 }
 
@@ -806,21 +819,26 @@ fn native_preflight() {
     );
 }
 
-fn setup() -> (OwnedDesktop, tempfile::TempDir, Fixture, Fixture) {
+fn setup() -> (OwnedDesktop, PathBuf, Fixture, Fixture) {
     native_preflight();
-    let dir = tempfile::Builder::new()
-        .prefix("cua-dual-display-")
-        .tempdir()
-        .unwrap();
     let mut driver = OwnedDesktop::new();
+    let dir = tempfile::Builder::new()
+        .prefix("native-oracles-")
+        .tempdir_in(
+            driver
+                .recording_dir()
+                .expect("native fixture evidence root"),
+        )
+        .unwrap()
+        .keep(); // Retain native journals and screenshots on success AND panic.
     call(&mut driver, "start_session", json!({}));
-    let left = launch(&mut driver, dir.path(), "DP-2", 0.0);
-    let right = launch(&mut driver, dir.path(), "DP-1", 2560.0);
+    let left = launch(&mut driver, &dir, "DP-2", 0.0);
+    let right = launch(&mut driver, &dir, "DP-1", 2560.0);
     phase();
     for output in ["DP-2", "DP-1"] {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            if fixture_pixels_ready(&output_pixels(dir.path(), output), output) {
+            if fixture_pixels_ready(&output_pixels(&dir, output), output) {
                 break;
             }
             assert!(
@@ -830,6 +848,7 @@ fn setup() -> (OwnedDesktop, tempfile::TempDir, Fixture, Fixture) {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
+    driver.start_behavior_recording();
     (driver, dir, left, right)
 }
 
@@ -855,11 +874,11 @@ fn native_dual_output_capture_and_desktop_input() {
         assert_eq!(m["scale"], 1.5);
         assert_eq!(m["powered"], true);
     }
-    let (desktop_state, full) = capture(&mut driver, dir.path(), 0, &size);
+    let (desktop_state, full) = capture(&mut driver, &dir, 0, &size);
     // Independent logical per-output captures: filtering is not required to be
     // byte-identical to Driver resampling; compare interior colors and markers.
     for (output, offset) in [("DP-2", 0), ("DP-1", 2560)] {
-        let logical = output_pixels(dir.path(), output);
+        let logical = output_pixels(&dir, output);
         for (x, y) in [(32, 32), (1800, 1000), (2500, 1400), (100, 1000)] {
             pixel_close(full.get_pixel(offset + x, y), logical.get_pixel(x, y));
         }
@@ -906,7 +925,7 @@ fn native_dual_output_capture_and_desktop_input() {
     }
     click(&mut driver, &left, &right, 2559.0, 720.0, None, None);
     click(&mut driver, &right, &left, 2560.0, 720.0, None, None);
-    let (_, capped) = capture(&mut driver, dir.path(), 2560, &size);
+    let (_, capped) = capture(&mut driver, &dir, 2560, &size);
     pixel_close(capped.get_pixel(1920, 500), full.get_pixel(3840, 1000));
     let left_marker = marker(&capped, 0);
     let right_marker = marker(&capped, 1);
@@ -935,7 +954,7 @@ fn native_dual_output_capture_and_desktop_input() {
         None,
     );
     // Capture-bound mapping owns the transform: no second preview compensation.
-    let (state, pixels) = capture(&mut driver, dir.path(), 2560, &size);
+    let (state, pixels) = capture(&mut driver, &dir, 2560, &size);
     let id = state["capture_id"]
         .as_str()
         .expect("immutable desktop capture ID");
@@ -980,7 +999,7 @@ fn native_dual_output_capture_and_desktop_input() {
     );
     pointer(&mut driver, 3840.0, 720.0);
     // Restore uncapped session mapping before independent scroll/drag checks.
-    capture(&mut driver, dir.path(), 0, &size);
+    capture(&mut driver, &dir, 0, &size);
     for f in [&left, &right] {
         let journal = events(&f.journal);
         let before = journal.len();

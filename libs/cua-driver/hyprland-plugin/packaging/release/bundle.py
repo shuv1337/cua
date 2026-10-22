@@ -25,6 +25,7 @@ include/cua_hyprland/session.hpp
 include/cua_hyprland/status.hpp
 src/drag_geometry.hpp
 src/foreground_route.hpp
+src/wheel_scroll.hpp
 src/held_phase.hpp
 src/held_pointer_journal.hpp
 src/hidden_launch_guard.cpp
@@ -64,6 +65,7 @@ tests/held_phase_test.cpp
 tests/held_pointer_journal_fixture.cpp
 tests/hidden_launch_identity_test.cpp
 tests/input_grant_test.cpp
+tests/wheel_scroll_test.cpp
 tests/input_client_deadline_test.cpp
 tests/keyboard_layout_test.cpp
 tests/keymap_equivalence_test.cpp
