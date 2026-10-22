@@ -326,6 +326,15 @@ if [[ "${SUITE}" == native || "${SUITE}" == all ]]; then
           --test hyprland_hidden_launch_test -- \
           --ignored --nocapture --test-threads=1
     fi
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" && -z "${DISPLAY:-}" \
+      && "${CUA_TEST_IME_POPUP_PREPARED:-0}" == 1 ]]; then
+      # Owns the real seat's input-method role. Never compete with a user's
+      # fcitx/ibus process; this requires a separately prepared disposable seat.
+      run_test hyprland-ime-popup-lifetime \
+        cargo test -p cua-driver-e2e --manifest-path "${RUST_ROOT}/Cargo.toml" \
+          --test hyprland_ime_popup_test -- \
+          --ignored --nocapture --test-threads=1
+    fi
     run_test wayland-overlay-idle-no-overlay \
       cargo test -p cua-driver-e2e "${CARGO_DRIVER_FEATURE_ARGS[@]}" \
         --test wayland_overlay_idle_test -- \
