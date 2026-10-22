@@ -273,7 +273,7 @@ impl ForegroundSentinel {
         reset_journal(&self.journal_path)?;
 
         #[cfg(target_os = "linux")]
-        set_sway_fullscreen(driver, self.target, false)?;
+        set_sentinel_fullscreen(driver, self.target, false)?;
         raise_for_focus_canary(driver, background_target)?;
         #[cfg(target_os = "linux")]
         focus_sway_target(driver, background_target)?;
@@ -294,7 +294,7 @@ impl ForegroundSentinel {
 
         activate_and_drain_setup_click(driver, self.target, &self.journal_path)?;
         #[cfg(target_os = "linux")]
-        set_sway_fullscreen(driver, self.target, true)?;
+        set_sentinel_fullscreen(driver, self.target, true)?;
         wait_for_native_focus_stable(self.target);
         std::thread::sleep(Duration::from_millis(150));
         reset_journal(&self.journal_path)?;
@@ -619,11 +619,15 @@ fn focus_sway_target(driver: &mut impl Driver, target: TargetWindow) -> Result<(
 }
 
 #[cfg(target_os = "linux")]
-fn set_sway_fullscreen(
+fn set_sentinel_fullscreen(
     driver: &mut impl Driver,
     target: TargetWindow,
     enabled: bool,
 ) -> Result<(), String> {
+    if hyprland::is_session() {
+        return crate::observer::linux::hyprland_set_sentinel_fullscreen(target, enabled)
+            .map_err(|error| error.to_string());
+    }
     let is_sway = is_wayland_session()
         && std::env::var("CUA_E2E_WAYLAND_SESSION").is_ok_and(|session| session == "sway");
     if !is_sway {

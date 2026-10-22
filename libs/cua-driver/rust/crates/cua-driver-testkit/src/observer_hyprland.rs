@@ -121,6 +121,48 @@ fn query<T: DeserializeOwned>(name: &str) -> Result<T, ObserverError> {
         .map_err(|error| ObserverError::new(format!("invalid hyprctl {name} JSON: {error}")))
 }
 
+/// Test-owned sentinel setup only, outside the behavior boundary. Native focus
+/// transfer can clear its fullscreen state; restoring focus alone does not
+/// restore occlusion. Address it by the independently proven PID/full handle,
+/// and verify actual compositor state instead of trusting dispatcher success.
+pub(super) fn set_sentinel_fullscreen(
+    target: TargetWindow,
+    enabled: bool,
+) -> Result<(), ObserverError> {
+    let address = client_address(target)?;
+    let mode = if enabled { 2 } else { 0 };
+    let command = format!(
+        "hl.dsp.window.fullscreen_state({{window='address:{address}',internal={mode},client={mode},action='set'}})"
+    );
+    let output = bounded_output(
+        Command::new("hyprctl").args(["dispatch", &command]),
+        QUERY_TIMEOUT,
+        OUTPUT_LIMIT,
+    )?;
+    if output.trim_ascii() != b"ok" {
+        return Err(ObserverError::new(format!(
+            "Hyprland sentinel fullscreen setup refused: {}",
+            String::from_utf8_lossy(&output)
+        )));
+    }
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let clients = clients()?;
+        let client = select(&clients, target)?.ok_or_else(|| {
+            ObserverError::new("Hyprland sentinel disappeared during fullscreen setup")
+        })?;
+        if client.fullscreen == mode {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(ObserverError::new(format!(
+                "Hyprland sentinel fullscreen setup was not observed: expected {mode}, client: {client:?}"
+            )));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct Workspace {
     id: i64,

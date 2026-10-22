@@ -1115,6 +1115,13 @@ pub mod linux {
         super::hyprland::client_address(target)
     }
 
+    pub(crate) fn hyprland_set_sentinel_fullscreen(
+        target: TargetWindow,
+        enabled: bool,
+    ) -> Result<(), ObserverError> {
+        super::hyprland::set_sentinel_fullscreen(target, enabled)
+    }
+
     pub(crate) fn hyprland_focus_identity() -> Result<Option<u64>, ObserverError> {
         super::hyprland::focus_identity()
     }
