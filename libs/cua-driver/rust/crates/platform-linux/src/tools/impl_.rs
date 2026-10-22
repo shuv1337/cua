@@ -1718,16 +1718,23 @@ impl Tool for GetWindowStateTool {
         let state = self.state.clone();
         let state_for_capture = state.clone();
         let query_for_walk = query.clone();
-        let args = match crate::capture_action_frame::pin_publication_binding_for_target(
-            &state.capture_service,
-            &args,
-            cua_driver_core::capture_runtime::CaptureTarget::Window {
-                pid,
-                window_id: xid,
-            },
-        ) {
-            Ok(args) => args,
-            Err(error) => return ToolResult::error(error.to_string()),
+        let args = if should_capture && !observation_only {
+            match crate::capture_action_frame::pin_publication_binding_for_target(
+                &state.capture_service,
+                &args,
+                cua_driver_core::capture_runtime::CaptureTarget::Window {
+                    pid,
+                    window_id: xid,
+                },
+            ) {
+                Ok(args) => args,
+                Err(error) => return ToolResult::error(error.to_string()),
+            }
+        } else {
+            // verify_state and display-only previews intentionally carry no
+            // publication authority. Reading their truthful pixels/tree must
+            // neither require a capture binding nor advance its sequence.
+            args
         };
 
         let result = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
