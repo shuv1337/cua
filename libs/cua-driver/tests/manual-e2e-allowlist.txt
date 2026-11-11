@@ -9,6 +9,9 @@
 #
 # Format: <test binary>::<test function> | <why it stays manual>
 
+# Idle inhibition needs a quiet compositor with no competing inhibitors.
+display_awake_linux_test::wayland_tool_activity_inhibits_idle_until_timeout_and_process_exit | Requires an idle Wayland desktop with layer-shell and no other inhibitors or physical input; independent ext-idle-notify oracle for temporary display-awake guard
+
 # Native Hyprland has no automated lane. The maintainer runs these in the
 # prepared native Hyprland desktop alongside `scripts/ci/linux/run-rust-e2e.sh`
 # (see libs/cua-driver/docs/test-harnesses-guide.md, Hyprland validation).

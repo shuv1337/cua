@@ -1,7 +1,7 @@
 //! Per-call activity hook: the platform shell learns that an agent is
 //! working each time the registry dispatches a tool.
 //!
-//! macOS uses it to keep the display awake while an agent works, because the
+//! macOS and Linux use it to keep the display awake while an agent works, because the
 //! screen saver and display sleep put the session behind the lock screen,
 //! where no app's windows are reachable. Registered once by the platform
 //! crate; a no-op when nothing is registered.

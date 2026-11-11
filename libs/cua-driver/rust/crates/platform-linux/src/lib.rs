@@ -20,6 +20,8 @@
 
 use cua_driver_core::tool::ToolRegistry;
 
+#[cfg(all(target_os = "linux", not(test)))]
+mod display_awake;
 pub mod health_report;
 pub mod overlay;
 pub mod overlay_capture;

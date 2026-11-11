@@ -51,6 +51,7 @@ These run without the repo-local GUI applications:
 | Token and protocol surfaces | `protocol_element_token_test.rs`, related tests | JSON-RPC-visible contract behavior |
 | Permission modes and policy startup | `permission_policy_startup_test.rs`, `daemon_required_test.rs`, core `authorization`, `policy`, and `session_manifest` tests | Fail-before-bind policy loading, managed/user intersection, immutable standard/autonomous/unrestricted startup, danger acknowledgement, admin disable, deny-by-default manifests, and canonical daemon dispatch |
 | Protected browser grants | Core `consent`, `browser::grant`, `browser::engine`, and `browser::v2_tests` | Exact request digests, provider authentication seam and deadline, persistent-indicator activation, Stop/session teardown, forged legacy artifact refusal, exact PID/window manifest scope, and the live-origin decision path used before mutation |
+| Display-awake guard | Core `display_awake`; `display_awake_linux_test.rs` | Shared macOS/Linux timeout and opt-out parsing; activity acquisition, renewal, expiration and handle cleanup; private D-Bus cookie release, opt-out and process-exit disconnection |
 
 Some protocol tests spawn the driver process. They remain deterministic because
 they do not launch a real target application or require a desktop. They should
@@ -58,6 +59,15 @@ be reported with the unit gate, separately from Harness E2E.
 
 The ordinary unit gate must not run `#[ignore]` GUI tests and must not turn
 missing desktop fixtures into silent skips.
+
+`display_awake_linux_test.rs` also has a manual, ignored Wayland row. It requires
+an idle Wayland desktop with `ext-idle-notify`, layer-shell and idle-inhibit,
+with no other inhibitors or physical input during the test. Run it against a
+built candidate with `cargo test -p cua-driver-e2e --test display_awake_linux_test
+-- --include-ignored --test-threads=1`. It observes compositor idle/resume events
+across acquisition, renewal, timeout and process exit.
+Ordinary testkit daemons disable native inhibition unless a test opts in through
+`CUA_DRIVER_KEEP_DISPLAY_AWAKE`.
 
 ## Harness E2E: Shared Web Applications
 

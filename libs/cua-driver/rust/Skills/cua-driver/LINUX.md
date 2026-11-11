@@ -15,6 +15,25 @@ can provide exact targeting and readback.
 AT-SPI is talked to natively over D-Bus (the `atspi`/zbus crate): no
 `pyatspi` or GObject-introspection typelibs are required at runtime.
 
+## Idle inhibition
+
+Tool activity holds a temporary display-awake guard, including read-only tools.
+After ten minutes without a tool call it releases automatically; an idle daemon
+does not keep the desktop awake indefinitely. `CUA_DRIVER_KEEP_DISPLAY_AWAKE`
+sets the timeout in seconds (up to 86400); `0`, `off`, `false`, or `no` disables it.
+
+On Wayland compositors exposing idle-inhibit and layer-shell (including Sway and
+Hyprland), the driver uses `zwp_idle_inhibit_manager_v1` with a transparent,
+input-empty layer surface. This covers Omarchy's inhibitor-aware
+idle monitor without changing its Stay Awake preference. Other desktops use
+`org.freedesktop.ScreenSaver.Inhibit` when that service is available. If neither
+backend is available, the driver logs a warning and normal desktop idle policy
+continues. In particular, an X11 server alone provides no D-Bus screensaver
+service. Windows currently has no matching tool-activity idle guard.
+
+The native inhibitor is released on timeout or process exit. It does not unlock
+the desktop, dismiss an existing screensaver, or prevent an explicit user lock.
+
 ## Delivery
 
 Background window input must not activate or raise the target. AT-SPI actions

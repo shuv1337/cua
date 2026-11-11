@@ -51,6 +51,9 @@ platform-linux = { path = "../platform-linux" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 x11rb = "0.13"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 core-foundation = "0.10"

@@ -1336,8 +1336,11 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite",
+ "wayland-client",
+ "wayland-protocols",
  "windows 0.61.3",
  "x11rb",
+ "zbus",
 ]
 
 [[package]]

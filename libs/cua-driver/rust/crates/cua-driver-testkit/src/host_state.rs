@@ -136,6 +136,9 @@ pub(crate) fn apply_env(
     state_root: Option<&IsolatedStateRoot>,
     env: &[(&str, &str)],
 ) {
+    // Ordinary protocol tests must not inhibit the developer's real desktop.
+    // Desktop tests can explicitly opt in using the production setting below.
+    command.env("CUA_DRIVER_KEEP_DISPLAY_AWAKE", "0");
     if let Some(root) = state_root {
         root.apply(command);
     }
@@ -178,6 +181,10 @@ mod tests {
         let root = IsolatedStateRoot::for_env(&[]).expect("isolated root");
         let mut command = Command::new("unused");
         apply_env(&mut command, Some(&root), &[]);
+        assert_eq!(
+            value_of(&command, "CUA_DRIVER_KEEP_DISPLAY_AWAKE").as_deref(),
+            Some("0")
+        );
         for (name, relative) in STATE_VARIABLES {
             let value = value_of(&command, name).unwrap_or_else(|| panic!("{name} not set"));
             assert_eq!(Path::new(&value), root.path().join(relative));
@@ -204,6 +211,7 @@ mod tests {
         let env = [
             ("HOME", "/caller/home"),
             ("CUA_DRIVER_RS_HOME", "/caller/driver"),
+            ("CUA_DRIVER_KEEP_DISPLAY_AWAKE", "2"),
         ];
         let root = IsolatedStateRoot::for_env(&env).expect("root");
         let mut command = Command::new("unused");
@@ -212,6 +220,10 @@ mod tests {
         assert_eq!(
             value_of(&command, "CUA_DRIVER_RS_HOME").as_deref(),
             Some("/caller/driver")
+        );
+        assert_eq!(
+            value_of(&command, "CUA_DRIVER_KEEP_DISPLAY_AWAKE").as_deref(),
+            Some("2")
         );
     }
 

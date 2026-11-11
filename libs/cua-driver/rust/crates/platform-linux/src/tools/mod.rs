@@ -24,6 +24,10 @@ pub fn build_registry_with_provider(
     #[cfg(target_os = "linux")]
     #[allow(clippy::needless_return)] // a cfg-gated early return, not a tail
     {
+        // Native idle policy is covered by the opt-in desktop suite, never by
+        // in-process unit tests that happen to run inside a graphical login.
+        #[cfg(not(test))]
+        crate::display_awake::install();
         // Visibly targeted pointer actions push cursor-hook events (see
         // `impl_::emit_cursor_hook`), so an embedder such as cua-spacesd can
         // publish the agent's cursor as presence without polling.
